@@ -1,0 +1,16 @@
+[project]
+name = "pulsewatch"
+version = "0.1.0"
+description = "Deterministic health alerts for synthetic daily check-ins"
+requires-python = ">=3.11"
+dependencies = [
+    "openpyxl==3.1.5",
+    "defusedxml==0.7.1",
+]
+
+[dependency-groups]
+dev = ["pytest>=8,<10"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
