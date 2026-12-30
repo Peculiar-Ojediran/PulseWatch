@@ -83,6 +83,7 @@ class PatientReport:
     baseline: Baseline
     checkins: tuple[CheckIn, ...]
     alerts: tuple[Alert, ...]
+    thresholds: Thresholds = Thresholds()
 
 
 def _metric_baseline(values: Iterable[int | Decimal | None]) -> MetricBaseline:
@@ -153,5 +154,5 @@ def evaluate(dataset: Dataset, thresholds: Thresholds = Thresholds()) -> tuple[P
             reasons = tuple(_reasons(checkins, index, baseline, thresholds))
             if reasons:
                 alerts.append(Alert(patient.patient_id, row.date, reasons, row.symptoms))
-        reports.append(PatientReport(patient, baseline, checkins, tuple(alerts)))
+        reports.append(PatientReport(patient, baseline, checkins, tuple(alerts), thresholds))
     return tuple(reports)

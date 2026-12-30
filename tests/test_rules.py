@@ -138,7 +138,9 @@ def test_new_synthetic_checkin_adds_one_four_reason_alert_without_changing_basel
 def test_threshold_configuration_changes_only_the_requested_rule():
     rows = dataset(*(checkin(i, mood=4, pain=2) for i in (1, 2, 3)), checkin(4, mood=2, pain=4))
     assert triggers(evaluate(rows)[0]) == {day(4): {"mood"}}
-    assert triggers(evaluate(rows, Thresholds(pain_rise=2))[0]) == {day(4): {"mood", "pain"}}
+    report, = evaluate(rows, Thresholds(pain_rise=2))
+    assert triggers(report) == {day(4): {"mood", "pain"}}
+    assert report.thresholds.pain_rise == 2
 
 
 @pytest.mark.parametrize("fields", [

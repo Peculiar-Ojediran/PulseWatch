@@ -1,0 +1,28 @@
+[server]
+address = "127.0.0.1"
+headless = true
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "viewer"
+
+[theme]
+base = "light"
+primaryColor = "#096D65"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#EFF5F4"
+textColor = "#183637"
+borderColor = "#C6D7D4"
+dataframeHeaderBackgroundColor = "#E8F1EF"
+baseRadius = "medium"
+headingFontWeights = [650, 600, 600]
+showWidgetBorder = true
+
+[theme.sidebar]
+primaryColor = "#A5E4D3"
+backgroundColor = "#143F40"
+secondaryBackgroundColor = "#235253"
+textColor = "#F2FAF7"
+borderColor = "#497271"

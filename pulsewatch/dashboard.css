@@ -1,0 +1,68 @@
+/* Keep the roster and its summary together on laptop screens. */
+[data-testid="stMainBlockContainer"] {
+    max-width: 85rem;
+    padding-top: 4rem;
+    padding-bottom: 2rem;
+}
+
+[data-testid="stMain"] h1 {
+    font-size: 2.15rem;
+    letter-spacing: -0.035em;
+    margin: 0;
+    padding: 0;
+    overflow-wrap: anywhere;
+}
+
+[data-testid="stMain"] h3 {
+    font-size: 1.3rem;
+    margin: 0;
+    padding: 0.4rem 0 0;
+}
+
+[data-testid="stMain"] .stHeading [data-testid="stMarkdownContainer"] {
+    margin-bottom: 0;
+}
+
+[data-testid="stCaptionContainer"] {
+    opacity: 1;
+}
+
+[data-testid="stMain"] [data-testid="stCaptionContainer"] p {
+    color: #50676b;
+}
+
+[data-testid="stSidebar"] h2 {
+    font-size: 1.55rem;
+    letter-spacing: -0.025em;
+}
+
+[data-testid="stSidebar"] button[kind="primary"] {
+    color: #113d3a;
+}
+
+[data-testid="stSidebar"] [data-testid="stCaptionContainer"] p {
+    color: #bfd7d5;
+}
+
+.st-key-totals [data-testid="stMetric"] {
+    background: #f4f9f8;
+    border-color: #d6e6e3;
+}
+
+.st-key-totals [data-testid="stMetricValue"] {
+    font-weight: 600;
+    color: #135951;
+    font-variant-numeric: tabular-nums;
+}
+
+.st-key-evidence {
+    border-left: 4px solid #c38028;
+    background: #fffbf4;
+}
+
+@media (max-width: 640px) {
+    .st-key-totals [data-testid="stColumn"] {
+        flex: 1 1 42%;
+        min-width: 0;
+    }
+}
