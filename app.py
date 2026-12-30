@@ -4,9 +4,10 @@ from pathlib import Path
 
 import streamlit as st
 
+from pulsewatch.alert_view import render_review
 from pulsewatch.ingest import WorkbookError
 from pulsewatch.patient_view import render_patient
-from pulsewatch.presentation import DISCLAIMER
+from pulsewatch.presentation import DISCLAIMER, RULE_LABELS
 from pulsewatch.workbook_view import (
     SAMPLE,
     ReviewedWorkbook,
@@ -14,9 +15,6 @@ from pulsewatch.workbook_view import (
     render_import,
     render_issues,
 )
-
-
-RULE_LABELS = {"pain": "Pain", "mood": "Mood", "sleep": "Sleep", "emergency": "Emergency words"}
 
 
 def navigate(page: str, patient_id: str | None = None) -> None:
@@ -45,8 +43,13 @@ def sidebar(workbook: ReviewedWorkbook | None, page: str) -> None:
         st.space("small")
         st.button(
             "Patient overview", icon=":material/groups:", width="stretch",
-            type="primary" if page != "import" else "secondary", disabled=workbook is None,
+            type="primary" if page in ("overview", "detail") else "secondary", disabled=workbook is None,
             on_click=navigate, args=("overview",),
+        )
+        st.button(
+            "Alert review", icon=":material/mail:", width="stretch",
+            type="primary" if page == "review" else "secondary", disabled=workbook is None,
+            on_click=navigate, args=("review",),
         )
         st.button(
             "Import workbook", icon=":material/upload_file:", width="stretch",
@@ -128,9 +131,14 @@ def main() -> None:
             st.session_state["page"] = "import"
     workbook = st.session_state["workbook"]
     page = st.session_state.get("page", "overview")
+    if page != "review":
+        st.session_state.pop("preview_alert", None)
     sidebar(workbook, page)
     if page == "import" or workbook is None:
         render_import()
+    elif page == "review":
+        render_review(workbook.reports)
+        return  # The email preview includes the required disclaimer.
     elif page == "detail":
         st.button("Back to overview", icon=":material/arrow_back:", type="tertiary",
                   on_click=navigate, args=("overview",))

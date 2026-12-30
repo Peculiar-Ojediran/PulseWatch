@@ -92,7 +92,7 @@ def render_import() -> None:
 
     if st.button("Process workbook", type="primary", disabled=dataset is None):
         st.session_state["workbook"] = ReviewedWorkbook.process(name, dataset)
-        for key in ("import_preview", "selected_patient", "patient_id", "patient_picker", "detail_date"):
+        for key in ("import_preview", "selected_patient", "patient_picker", "detail_date", "review_alert", "drafts"):
             st.session_state.pop(key, None)
         st.session_state["page"] = "overview"
         st.rerun()

@@ -7,6 +7,7 @@ from html import escape
 import plotly.graph_objects as go
 import streamlit as st
 
+from .alert_view import open_review
 from .models import CheckIn
 from .presentation import display
 from .rules import Alert, PatientReport, Thresholds
@@ -136,6 +137,7 @@ def _evidence(row: CheckIn, alert: Alert | None, thresholds: Thresholds) -> None
                         f"Previous check-in {reason.previous_date} · Sleep {display(reason.previous)} h "
                         f"· Change {display(reason.previous_delta, signed=True)} h"
                     )
+            st.button("Review alert email", icon=":material/mail:", on_click=open_review, args=(alert,))
     if row.symptoms:
         with st.container(gap="xxsmall"):
             st.caption("Reported symptoms")

@@ -60,6 +60,21 @@
     background: #fffbf4;
 }
 
+.st-key-email_preview {
+    border-top: 3px solid #096d65;
+}
+
+.st-key-email_preview [data-testid="stElementContainer"]:first-child {
+    font-size: 1.1rem;
+    font-weight: 600;
+}
+
+.st-key-email_preview [data-testid="stElementContainer"]:nth-child(2) {
+    color: #50676b;
+    border-bottom: 1px solid #d6e6e3;
+    padding-bottom: 0.6rem;
+}
+
 @media (max-width: 640px) {
     .st-key-totals [data-testid="stColumn"] {
         flex: 1 1 42%;
