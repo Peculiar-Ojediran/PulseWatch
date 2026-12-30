@@ -1,6 +1,6 @@
 """Review a single generated email and send it to the local demo inbox."""
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 
 import streamlit as st
 
@@ -48,7 +48,8 @@ def _reset_controls(log: DeliveryLog) -> None:
 def _preview(alert: Alert, log: DeliveryLog) -> None:
     delivery = log.get(alert)
     sent = delivery.status == "sent"
-    if sent and delivery.alert != alert:
+    # A Streamlit source reload can recreate the Alert class while retaining the delivery log.
+    if sent and asdict(delivery.alert) != asdict(alert):
         st.warning(
             "An email was already sent for this patient and date with different evidence. "
             "Review the original in Mailpit before resetting test deliveries."

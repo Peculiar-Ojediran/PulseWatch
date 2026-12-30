@@ -21,6 +21,20 @@ Open [PulseWatch](http://127.0.0.1:8501). A new browser session starts with the 
 
 Use **Import workbook** to preview the sample or upload a synthetic `.xlsx` file. Check the filename, counts, and any validation messages, then choose **Process workbook** to replace the active review. Processing stays in the current browser session. You can return to **Patient overview** to cancel a preview.
 
+## Try a simulated check-in
+
+Choose **Check-in simulator** in the sidebar or **Simulate check-in** from a patient’s detail page. The simulator starts with the latest readings and a blank symptom note. Pick a date after the last check-in and edit the readings to see the result for that day. The simulator uses the same rules as the dashboard. It leaves the workbook and alert queue unchanged and never generates or sends an email.
+
+Try these examples with the bundled sample.
+
+| Patient | Steps | Expected result |
+| --- | --- | --- |
+| P001 | Enter **5** for pain. Under **Rule thresholds**, lower **Pain rise** from **3** to **2**. | A rise of 2.33 points above the 2.67 baseline triggers an alert only at the lower threshold. |
+| P001 | Choose **Clear readings**, then **Emergency phrase**. | All three readings show as missing. The alert highlights “fainted” in the note. |
+| P005 | Choose **Mood 1, pain 10** and **Emergency phrase**. Lower **Sleep drop (hours)** to **0.5**. | One alert groups all four reasons. The evidence includes both sleep readings and their dates. |
+
+**Reset** restores the suggested date, latest readings, blank note, and original thresholds. Switching patients also resets the scenario.
+
 ## Run the full local demo
 
 The tested Windows setup uses three portable downloads outside the repository. The commands below assume these locations under `$env:LOCALAPPDATA\PulseWatch`.
@@ -93,8 +107,12 @@ Every triggering patient/date produces one alert record with all its reasons. To
 
 The original workbook produced 10 patients, 69 check-ins, and zero validation issues. The acceptance test matched all eight expected patient/date alerts and all nine rule triggers across six patients. It also checks source measurements and appends a fictional emergency check-in in memory to verify that earlier baselines and results are preserved.
 
-All 87 offline tests passed on Python 3.11, 3.13, and 3.14. The suite compares all 69 displayed check-ins with the original workbook. It also exercises invalid uploads, date and patient changes, fabricated model claims, timeouts, review confirmation, delivery retries, concurrent sends, and targeted reset.
+All 124 offline tests passed on Python 3.11, 3.13, and 3.14. The suite compares all 69 displayed check-ins with the original workbook. Simulator tests cover missing readings, incomplete baselines, threshold changes, grouped alerts, and isolation from email delivery. Other tests cover invalid uploads, date and patient changes, fabricated model claims, timeouts, review confirmation, delivery retries, concurrent sends, and targeted reset.
 
-In a separate Edge run with the local Qwen model, all eight summaries passed validation with zero fallbacks. All eight Mailpit subjects and bodies matched the reviewed previews. Reimporting the workbook left the inbox at eight messages. An explicit reset removed the tracked demo messages, and a second run reproduced the results.
+In Edge, the P005 simulation grouped all four rules into one alert. After returning to the overview, the sample still had 69 check-ins and eight alerts. A separate upload with no check-ins confirmed that the first fictional entry could trigger the emergency rule.
+
+In a separate Edge run with the local Qwen model, all eight summaries passed validation with zero fallbacks. Review of each summary confirmed the patient ID, date, triggered rules and supporting values. The summaries used plain language and included no advice. All eight Mailpit subjects and bodies matched the reviewed previews. Reimporting the workbook left the inbox at eight messages. An explicit reset removed the tracked demo messages.
+
+To reproduce a deliberately injected error, run `uv run --locked pytest -q tests/test_summarize.py -k bad_claim`. The mock model changes P005’s mood baseline from 4.00 to 999. The validator rejects that response and accepts the corrected retry. The local model and Mailpit can both be offline for this test.
 
 The dashboard uses Streamlit and Plotly. PulseWatch uses openpyxl and defusedxml for Excel input, Python's HTTP and SMTP libraries for summaries and delivery, and pytest with Streamlit AppTest for tests. OpenAI Codex assisted with implementation and testing.

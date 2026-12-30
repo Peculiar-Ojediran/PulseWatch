@@ -16,7 +16,7 @@ from zipfile import BadZipFile
 import openpyxl
 from openpyxl.utils.exceptions import InvalidFileException
 
-from .models import CheckIn, Dataset, Issue, Patient
+from .models import METRIC_RANGES, CheckIn, Dataset, Issue, Patient
 
 
 class WorkbookError(ValueError):
@@ -42,7 +42,6 @@ _HEADERS = {
     },
 }
 _RULE_NAMES = ("Pain", "Mood", "Sleep", "Emergency words")
-_METRIC_RANGES = {"Mood": (1, 5), "Pain": (0, 10), "Sleep": (0, 24)}
 
 
 def _label(value: object) -> str:
@@ -133,7 +132,7 @@ def _date(value: object) -> date | None:
 def _metric(value: object, field: str, sheet: str, row: int, issues: list[Issue]) -> int | Decimal | None:
     if _blank(value):
         return None
-    low, high = _METRIC_RANGES[field]
+    low, high = METRIC_RANGES[field]
     try:
         numeric = Decimal(str(value).strip())
         if numeric.is_finite() and low <= numeric <= high:
@@ -180,7 +179,7 @@ def _checkins(sheet, patients: dict[str, Patient], issues: list[Issue]) -> tuple
             continue
         ratings = {
             field.lower(): _metric(row[field], field, sheet.title, number, issues)
-            for field in _METRIC_RANGES
+            for field in METRIC_RANGES
         }
         symptoms = _optional_text(row["Symptoms"], "Symptoms", sheet.title, number, issues)
         record = CheckIn(patient_id=patient_id, date=day, symptoms=symptoms, **ratings)

@@ -5,6 +5,9 @@ from datetime import date
 from decimal import Decimal
 
 
+METRIC_RANGES = {"Mood": (1, 5), "Pain": (0, 10), "Sleep": (0, 24)}
+
+
 @dataclass(frozen=True)
 class Patient:
     patient_id: str

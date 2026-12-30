@@ -8,6 +8,7 @@ from pulsewatch.alert_view import render_review
 from pulsewatch.ingest import WorkbookError
 from pulsewatch.patient_view import render_patient
 from pulsewatch.presentation import DISCLAIMER, RULE_LABELS
+from pulsewatch.simulator_view import render_simulator
 from pulsewatch.workbook_view import (
     SAMPLE,
     ReviewedWorkbook,
@@ -21,7 +22,9 @@ def navigate(page: str, patient_id: str | None = None) -> None:
     st.session_state["page"] = page
     st.session_state["selected_patient"] = patient_id
     st.session_state.pop("detail_date", None)
-    st.session_state["patient_picker"] = patient_id
+    if page == "simulate" and patient_id is not None:
+        st.session_state["sim_patient"] = patient_id
+    st.session_state["patient_picker"] = patient_id if page == "detail" else None
 
 
 def open_from_picker() -> None:
@@ -52,12 +55,17 @@ def sidebar(workbook: ReviewedWorkbook | None, page: str) -> None:
             on_click=navigate, args=("review",),
         )
         st.button(
+            "Check-in simulator", icon=":material/science:", width="stretch",
+            type="primary" if page == "simulate" else "secondary", disabled=workbook is None,
+            on_click=navigate, args=("simulate",),
+        )
+        st.button(
             "Import workbook", icon=":material/upload_file:", width="stretch",
             type="primary" if page == "import" else "secondary",
             on_click=navigate, args=("import",),
         )
         if workbook:
-            if page != "import" and workbook.reports:
+            if page not in ("import", "simulate") and workbook.reports:
                 st.selectbox(
                     "Find a patient", [r.patient.patient_id for r in workbook.reports], index=None,
                     placeholder="Search by patient ID", key="patient_picker", on_change=open_from_picker,
@@ -103,6 +111,7 @@ def overview(workbook: ReviewedWorkbook) -> None:
             "Status": "Alert" if report.alerts else "No alerts",
             "Alerts": len(report.alerts),
             "Latest check-in": report.checkins[-1].date if report.checkins else None,
+            "Last alert": report.alerts[-1].date if report.alerts else None,
             "Triggered rules": [label for rule, label in RULE_LABELS.items() if rule in triggered],
         })
     st.dataframe(
@@ -113,6 +122,7 @@ def overview(workbook: ReviewedWorkbook) -> None:
             "Patient": st.column_config.TextColumn(width="small"),
             "Alerts": st.column_config.NumberColumn(width="small"),
             "Latest check-in": st.column_config.DateColumn(format="MMM D, YYYY"),
+            "Last alert": st.column_config.DateColumn(format="MMM D, YYYY"),
             "Triggered rules": st.column_config.MultiselectColumn(
                 options=list(RULE_LABELS.values()), color=["primary", "primary", "primary", "orange"],
             ),
@@ -139,10 +149,16 @@ def main() -> None:
     elif page == "review":
         render_review(workbook.reports)
         return  # The email preview includes the required disclaimer.
+    elif page == "simulate":
+        render_simulator(workbook.reports)
     elif page == "detail":
-        st.button("Back to overview", icon=":material/arrow_back:", type="tertiary",
-                  on_click=navigate, args=("overview",))
-        report = next(r for r in workbook.reports if r.patient.patient_id == st.session_state["selected_patient"])
+        patient_id = st.session_state["selected_patient"]
+        with st.container(horizontal=True, horizontal_alignment="distribute"):
+            st.button("Back to overview", icon=":material/arrow_back:", type="tertiary",
+                      on_click=navigate, args=("overview",))
+            st.button("Simulate check-in", icon=":material/science:", type="tertiary",
+                      on_click=navigate, args=("simulate", patient_id))
+        report = next(r for r in workbook.reports if r.patient.patient_id == patient_id)
         render_patient(report)
     else:
         overview(workbook)

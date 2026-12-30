@@ -1,3 +1,4 @@
+from dataclasses import dataclass, replace
 from io import BytesIO
 from pathlib import Path
 from unittest.mock import Mock
@@ -8,6 +9,8 @@ from streamlit.testing.v1 import AppTest
 
 from pulsewatch import alert_view, mailer
 from pulsewatch.presentation import DISCLAIMER
+from pulsewatch.rules import Alert
+from pulsewatch.summarize import fallback_summary
 from pulsewatch.workbook_view import SAMPLE
 
 
@@ -81,6 +84,26 @@ def test_reviewed_message_survives_retry_and_reimport_then_resets(review, monkey
     delete.assert_called_once()
     assert button(app, "Send to Mailpit").disabled
     assert not app.success
+
+
+@pytest.mark.parametrize("changed", [False, True])
+def test_delivery_after_module_reload_compares_evidence_by_value(review, changed):
+    @dataclass(frozen=True)
+    class PreviousAlert(Alert):
+        pass
+
+    app, send = review
+    current = app.selectbox(key="review_alert").value
+    previous = PreviousAlert(**vars(current))
+    if changed:
+        previous = replace(previous, symptoms="Earlier note")
+    alert_view.delivery_log().send(previous, fallback_summary(previous), reviewed=True)
+    app.run()
+    assert not app.exception
+    assert any("different evidence" in item.value for item in app.warning) == changed
+    assert bool(app.success) == (not changed)
+    assert not any(widget.label == "Send to Mailpit" for widget in app.button)
+    send.assert_called_once()
 
 
 def test_workbook_without_triggers_has_no_send_action(review):

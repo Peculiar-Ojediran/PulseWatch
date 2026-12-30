@@ -8,8 +8,8 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from .alert_view import open_review
-from .models import CheckIn
-from .presentation import display
+from .models import METRIC_RANGES, CheckIn
+from .presentation import RULE_LABELS, display
 from .rules import Alert, PatientReport, Thresholds
 
 
@@ -39,7 +39,20 @@ def _skipped_dates(checkins: tuple[CheckIn, ...]) -> list[str]:
     return gaps
 
 
-def trend_figure(report: PatientReport, metric: str) -> go.Figure:
+def _date_ticks(checkins: tuple[CheckIn, ...]) -> list[date]:
+    """Label real check-ins, leaving space between dates on a small chart."""
+    if len(checkins) <= 2:
+        return [row.date for row in checkins]
+    first, last = checkins[0].date, checkins[-1].date
+    spacing = (last - first) / 4
+    ticks = [first]
+    for row in checkins[1:-1]:
+        if row.date - ticks[-1] >= spacing and last - row.date >= spacing:
+            ticks.append(row.date)
+    return [*ticks, last]
+
+
+def trend_figure(report: PatientReport, metric: str, selected: date | None = None) -> go.Figure:
     alerts = {alert.date: alert for alert in report.alerts}
     dates = []
     values = []
@@ -63,6 +76,7 @@ def trend_figure(report: PatientReport, metric: str) -> go.Figure:
         customdata=results,
         mode="lines+markers",
         connectgaps=False,
+        cliponaxis=False,
         line={"color": "#147D75", "width": 2.5},
         marker={
             "size": [10 if day in alerts else 7 for day in dates],
@@ -74,15 +88,26 @@ def trend_figure(report: PatientReport, metric: str) -> go.Figure:
     mean = getattr(report.baseline, metric).mean
     if mean is not None:
         figure.add_hline(y=float(mean), line_dash="dash", line_color="#667788", line_width=1.5, layer="below")
+    ticks = _date_ticks(report.checkins)
+    tick_format = "%b %d<br>%Y" if ticks and ticks[0].year != ticks[-1].year else "%b %d"
+    has_answers = any(value is not None for value in values)
+    if has_answers and selected is not None and any(row.date == selected for row in report.checkins):
+        figure.add_vline(x=selected, line_color="#147D75", line_width=2, layer="below")
     figure.update_layout(
         title={"text": METRICS[metric], "font": {"size": 16}},
         showlegend=False,
         height=205,
         margin={"l": 32, "r": 10, "t": 40, "b": 32},
-        xaxis={"type": "date", "nticks": 4, "tickformat": "%b %d", "showgrid": False},
-        yaxis={"rangemode": "tozero", "nticks": 4, "gridcolor": "rgba(110,135,145,0.18)"},
+        xaxis={
+            "type": "date", "tickmode": "array", "tickvals": ticks, "tickformat": tick_format,
+            "showgrid": False, "automargin": True, "fixedrange": True,
+        },
+        yaxis={
+            "range": METRIC_RANGES[metric.capitalize()], "dtick": {"mood": 1, "pain": 2, "sleep": 6}[metric],
+            "gridcolor": "rgba(110,135,145,0.18)", "fixedrange": True,
+        },
     )
-    if all(value is None for value in values):
+    if not has_answers:
         figure.update_xaxes(visible=False)
         figure.update_yaxes(visible=False)
         figure.add_annotation(
@@ -92,7 +117,7 @@ def trend_figure(report: PatientReport, metric: str) -> go.Figure:
     return figure
 
 
-def _comparison(report: PatientReport, row: CheckIn) -> None:
+def render_comparison(report: PatientReport, row: CheckIn) -> None:
     for column, (name, label) in zip(st.columns(3), METRICS.items()):
         baseline = getattr(report.baseline, name)
         current = getattr(row, name)
@@ -109,7 +134,9 @@ def _comparison(report: PatientReport, row: CheckIn) -> None:
             st.caption(f"Baseline {usual} · {count} {'answer' if count == 1 else 'answers'}")
 
 
-def _evidence(row: CheckIn, alert: Alert | None, thresholds: Thresholds) -> None:
+def render_evidence(
+    row: CheckIn, alert: Alert | None, thresholds: Thresholds, *, allow_review: bool = True
+) -> None:
     if alert is None:
         st.caption("No alert for this check-in.")
     else:
@@ -137,7 +164,8 @@ def _evidence(row: CheckIn, alert: Alert | None, thresholds: Thresholds) -> None
                         f"Previous check-in {reason.previous_date} · Sleep {display(reason.previous)} h "
                         f"· Change {display(reason.previous_delta, signed=True)} h"
                     )
-            st.button("Review alert email", icon=":material/mail:", on_click=open_review, args=(alert,))
+            if allow_review:
+                st.button("Review alert email", icon=":material/mail:", on_click=open_review, args=(alert,))
     if row.symptoms:
         with st.container(gap="xxsmall"):
             st.caption("Reported symptoms")
@@ -168,14 +196,14 @@ def render_patient(report: PatientReport) -> None:
     st.caption("Baseline window: " + ", ".join(map(str, report.baseline.dates)))
     if selected in report.baseline.dates:
         st.caption("This check-in contributes to the baseline. The emergency phrase rule applies on these dates.")
-    _comparison(report, rows[selected])
-    _evidence(rows[selected], alerts.get(selected), report.thresholds)
+    render_comparison(report, rows[selected])
+    render_evidence(rows[selected], alerts.get(selected), report.thresholds)
 
     with st.container(gap="xxsmall"):
         st.subheader("Measurement trends", anchor=False)
-        st.caption("Dashed lines show the baseline. Amber diamonds mark measurements on alert dates.")
+        st.caption("Vertical line for the selected date · Dashed baseline · Amber diamonds on alert dates")
     for column, name in zip(st.columns(3), METRICS):
-        column.plotly_chart(trend_figure(report, name), width="stretch", config={"displayModeBar": False})
+        column.plotly_chart(trend_figure(report, name, selected), width="stretch", config={"displayModeBar": False})
 
     st.subheader("Check-in history", anchor=False)
     gaps = _skipped_dates(report.checkins)
@@ -187,7 +215,8 @@ def render_patient(report: PatientReport) -> None:
         for name, label in METRICS.items():
             measurement = getattr(row, name)
             entry[label] = display(measurement) if measurement is not None else "Missing"
-        entry["Result"] = _result(alerts.get(row.date))
+        alert = alerts.get(row.date)
+        entry["Result"] = [RULE_LABELS[r.rule_id] for r in alert.reasons] if alert else ["No alert"]
         entry["Symptoms"] = row.symptoms or "No note"
         history.append(entry)
     st.dataframe(
@@ -197,6 +226,9 @@ def render_patient(report: PatientReport) -> None:
             "Mood": st.column_config.TextColumn(width="small"),
             "Pain": st.column_config.TextColumn(width="small"),
             "Sleep (hours)": st.column_config.TextColumn(width=111),
-            "Result": st.column_config.TextColumn(width=310),
+            "Result": st.column_config.MultiselectColumn(
+                "Alert rules", width=200, options=["No alert", *RULE_LABELS.values()],
+                color=["gray", "primary", "primary", "primary", "orange"],
+            ),
         },
     )
